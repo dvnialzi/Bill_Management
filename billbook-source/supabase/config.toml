@@ -1,4 +1,0 @@
-project_id = "billbook"
-
-[functions.bill-reminders]
-verify_jwt = false
