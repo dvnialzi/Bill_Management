@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f7f2">
-<title>Billbook · Monthly bills</title>
+<title>Storage · Monthly bills</title>
 <meta name="description" content="Track monthly bills, payments and due dates.">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="header-inner"><a class="brand" href="./"><span class="logo" aria-hidden="true">▤</span> Billbook</a><div class="header-actions"><span id="mode" class="mode">Demo workspace</span><button id="theme" class="secondary theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false"><span aria-hidden="true">☾</span></button><button id="account" class="secondary">Connect Supabase</button></div></div></header>
+<header><div class="header-inner"><a class="brand" href="./"><img class="logo" src="icon-180.png" alt="" width="34" height="34"> Storage</a><div class="header-actions"><span id="mode" class="mode">Demo workspace</span><button id="theme" class="secondary theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false"><span aria-hidden="true">☾</span></button><button id="account" class="secondary">Connect Supabase</button></div></div></header>
 <main>
 <section class="intro">
 <div><p class="eyebrow">PERSONAL FINANCE</p><h1>Monthly bills</h1><p class="muted">Track what’s due and keep a record of what you’ve paid.</p></div>
@@ -30,11 +32,11 @@
 <article class="total"><span>Total bills</span><strong id="billCount">—</strong><small id="totalAmount"></small></article>
 </section>
 <section class="board" aria-labelledby="billsHeading">
-<div class="board-top"><div><h2 id="billsHeading">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
+<div class="board-top"><div><h2 id="billsHeading" tabindex="-1">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
 <div class="toolbar"><div class="filters" aria-label="Filter bills"><button class="active" data-filter="all" aria-pressed="true">All bills</button><button data-filter="unpaid" aria-pressed="false">Unpaid</button><button data-filter="paid" aria-pressed="false">Paid</button></div><span id="resultCount" class="muted"></span></div>
 <div id="list"></div>
 </section>
-<footer>MONTH BY MONTH <span>·</span> BILLBOOK</footer>
+<footer>MONTH BY MONTH <span>·</span> STORAGE</footer>
 </main>
 <p id="message" role="status" hidden></p>
 <dialog id="editor" aria-labelledby="editorTitle">
@@ -54,8 +56,24 @@
 <label>Send reminder to<input name="reminder_email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="name@example.com" aria-describedby="reminderRecipientHint"></label>
 <p id="reminderRecipientHint" class="muted field-hint">Optional. Leave blank to use your account email.</p>
 <p class="muted note">Email reminders require the Supabase setup in the source files.</p>
-<p class="error" aria-live="polite"></p><div class="dialog-actions"><button type="button" class="close secondary">Cancel</button><button class="primary">Save bill</button></div>
+<p class="error" aria-live="polite"></p>
+<div class="dialog-actions bill-editor-actions">
+  <button id="deleteBill" type="button" class="secondary delete-trigger" hidden>Delete bill</button>
+  <button type="button" class="close secondary">Cancel</button>
+  <button class="primary">Save bill</button>
+</div>
 </form>
+</dialog>
+<dialog id="deleteDialog" role="alertdialog" aria-labelledby="deleteTitle" aria-describedby="deleteDescription">
+  <form id="deleteForm">
+    <h2 id="deleteTitle">Delete bill?</h2>
+    <p id="deleteDescription" class="muted"></p>
+    <p class="error" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="cancelDelete" type="button" class="close secondary" autofocus>Cancel</button>
+      <button id="confirmDelete" type="submit" class="danger">Delete bill</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="personDialog" aria-labelledby="personTitle">
   <form id="personForm">
@@ -81,7 +99,7 @@
 </form>
 </dialog>
 <dialog id="login">
-<form id="loginForm"><div class="dialog-top"><h2>Sign in to Billbook</h2><button type="button" class="close" aria-label="Close">×</button></div>
+<form id="loginForm"><div class="dialog-top"><h2>Sign in to Storage</h2><button type="button" class="close" aria-label="Close">×</button></div>
 <p class="muted">Use the email and password for the user you created in Supabase.</p>
 <label>Email<input type="email" name="email" autocomplete="username" required></label>
 <label>Password<input type="password" name="password" autocomplete="current-password" required></label>

@@ -14,6 +14,10 @@ const configuredProject = projectUrl && publishableKey ? { url: projectUrl, key:
 const notices = $('#message');
 const editor = $('#editor');
 const billForm = $('#billForm');
+const deleteDialog = $('#deleteDialog');
+const deleteForm = $('#deleteForm');
+const confirmDelete = $('#confirmDelete');
+const cancelDelete = $('#cancelDelete');
 const personDialog = $('#personDialog');
 const personForm = $('#personForm');
 let editing;
@@ -283,11 +287,26 @@ async function save(fields, id) {
     throw result.error;
   }
 }
+async function removeBill(id) {
+  if (!connected && !configuredProject) {
+    const next = demoRows.filter((bill) => bill.id !== id);
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    demoRows = next;
+    return;
+  }
+  if (!user) throw new Error('Sign in before deleting a bill.');
+  const { data, error } = await db.from('bill_entries').delete().eq('id', id).select('id').maybeSingle();
+  if (error?.code === '42501' || (!error && !data)) {
+    throw new Error('Could not delete this bill. If it still appears after refreshing, run supabase/upgrade-delete-bills.sql in your Supabase SQL Editor.');
+  }
+  if (error) throw error;
+}
 function edit(bill) {
   editing = bill;
   billForm.reset();
   billForm.querySelector('.error').textContent = '';
   $('#editorTitle').textContent = bill ? 'Edit bill' : 'Add bill';
+  $('#deleteBill').hidden = !bill;
   $('#editingMonth').textContent = billingLabel(month.value);
   billForm.elements.due_date.value = bill?.due_date ?? dayOf(month.value, Number(today().slice(-2)));
   if (bill) {
@@ -355,6 +374,41 @@ billForm.addEventListener('submit', (event) => {
     await refresh();
     notice('Bill saved.');
   }, billForm.querySelector('.error'));
+});
+$('#deleteBill').onclick = () => {
+  if (!editing) return;
+  const billMonth = billingLabel(editing.billing_month.slice(0, 7));
+  $('#deleteDescription').textContent = `Delete “${editing.name}” for ${billMonth}? This can’t be undone.`;
+  deleteForm.querySelector('.error').textContent = '';
+  deleteDialog.showModal();
+};
+deleteDialog.addEventListener('cancel', (event) => {
+  if (confirmDelete.disabled) event.preventDefault();
+});
+deleteForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (confirmDelete.disabled || !editing) return;
+  work(confirmDelete, async () => {
+    const id = editing.id;
+    cancelDelete.disabled = true;
+    try {
+      await removeBill(id);
+    } finally {
+      cancelDelete.disabled = false;
+    }
+    deleteDialog.close();
+    editor.close();
+    editing = undefined;
+    rows = rows.filter((bill) => bill.id !== id);
+    render();
+    $('#billsHeading').focus({ preventScroll: true });
+    try {
+      await refresh();
+      notice('Bill deleted.');
+    } catch {
+      notice('Bill deleted. Reload to refresh the list.');
+    }
+  }, deleteForm.querySelector('.error'));
 });
 personForm.addEventListener('submit', (event) => {
   event.preventDefault();

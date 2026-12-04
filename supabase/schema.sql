@@ -26,7 +26,7 @@ create index bill_entries_reminder_date on public.bill_entries ((due_date - remi
 
 alter table public.bill_entries enable row level security;
 revoke all on public.bill_entries from anon, authenticated;
-grant select, insert, update on public.bill_entries to authenticated;
+grant select, insert, update, delete on public.bill_entries to authenticated;
 create policy "Read owned bills" on public.bill_entries for select to authenticated
   using ((select auth.uid()) = user_id);
 create policy "Create owned bills" on public.bill_entries for insert to authenticated
@@ -34,6 +34,8 @@ create policy "Create owned bills" on public.bill_entries for insert to authenti
 create policy "Edit owned bills" on public.bill_entries for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+create policy "Delete owned bills" on public.bill_entries for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 create table public.bill_people (
   id uuid primary key default gen_random_uuid(),

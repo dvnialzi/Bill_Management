@@ -62,7 +62,7 @@ Deno.serve(async (request) => {
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           from, to: [current.reminder_email ?? bill.email], subject: "Bill reminder · " + name,
-          text: name + " has an unpaid balance of " + amount + " and is due on " + due + ".\n\nOpen Billbook to update the payment status.",
+          text: name + " has an unpaid balance of " + amount + " and is due on " + due + ".\n\nOpen Storage to update the payment status.",
         }),
       });
       if (!response.ok) throw new Error("Email provider returned " + response.status);
