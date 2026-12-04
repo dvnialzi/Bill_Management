@@ -10,6 +10,7 @@ month.value = today().slice(0, 7);
 const storageKey = 'billbook-demo-v1';
 const peopleStorageKey = 'billbook-demo-people-v1';
 const configKey = 'billbook-config-v1';
+const configuredProject = projectUrl && publishableKey ? { url: projectUrl, key: publishableKey } : null;
 const notices = $('#message');
 const editor = $('#editor');
 const billForm = $('#billForm');
@@ -52,7 +53,7 @@ function demo() {
   }));
 }
 
-let demoRows = demo();
+let demoRows = configuredProject ? [] : demo();
 let demoPeople = readLocal(peopleStorageKey) ?? [];
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -82,10 +83,11 @@ async function work(control, task, errorNode) {
   } finally { control.disabled = false; }
 }
 function updateAccount() {
-  $('#mode').textContent = user ? 'Cloud workspace' : connected ? 'Supabase connected' : 'Demo workspace';
-  $('#account').textContent = user ? 'Account' : connected ? 'Sign in' : 'Connect Supabase';
-  $('#new').disabled = connected && !user;
-  $('#newPerson').disabled = connected && !user;
+  const cloudMode = connected || Boolean(configuredProject);
+  $('#mode').textContent = user ? 'Cloud workspace' : cloudMode ? 'Supabase workspace' : 'Demo workspace';
+  $('#account').textContent = user ? 'Account' : cloudMode ? 'Sign in' : 'Connect Supabase';
+  $('#new').disabled = cloudMode && !user;
+  $('#newPerson').disabled = cloudMode && !user;
   $('#email').textContent = user?.email ?? '';
 }
 function billingLabel(value) {
@@ -111,8 +113,9 @@ function render() {
   const list = $('#list');
   list.replaceChildren();
   if (!visible.length) {
-    const empty = element('div', 'empty', connected && !user ? 'Sign in to see your saved bills.' : folderRows.length ? 'No bills match this filter.' : personFilter === 'all' ? 'No bills recorded for this month.' : 'No bills in this folder for this month.');
-    if (!folderRows.length && (!connected || user)) {
+    const signInRequired = (connected || configuredProject) && !user;
+    const empty = element('div', 'empty', signInRequired ? 'Sign in to see your saved bills.' : folderRows.length ? 'No bills match this filter.' : personFilter === 'all' ? 'No bills recorded for this month.' : 'No bills in this folder for this month.');
+    if (!folderRows.length && !signInRequired) {
       empty.append(document.createElement('br'), button('Add bill', () => edit(), 'secondary'));
     }
     list.append(empty);
@@ -232,7 +235,7 @@ async function refresh() {
   let bills = [];
   let folders = [];
   let foldersError;
-  if (!connected) {
+  if (!connected && !configuredProject) {
     bills = demoRows.filter((bill) => bill.billing_month === selected);
     folders = demoPeople;
   } else if (user) {
@@ -433,7 +436,11 @@ $('#changeProject').onclick = () => {
   login.close();
   connection.showModal();
 };
-$('#account').onclick = () => (user ? settings : connected ? login : connection).showModal();
+$('#changeProject').hidden = Boolean(configuredProject);
+$('#account').onclick = (event) => work(event.currentTarget, async () => {
+  if (configuredProject && !connected) await connect(configuredProject);
+  (user ? settings : connected ? login : connection).showModal();
+});
 $('#signout').onclick = (event) => work(event.currentTarget, async () => {
   const { error } = await db.auth.signOut();
   if (error) throw error;
@@ -453,5 +460,5 @@ month.addEventListener('change', () => {
 });
 updateAccount();
 await refresh();
-const config = readLocal(configKey) ?? (projectUrl && publishableKey ? { url: projectUrl, key: publishableKey } : null);
-if (config) connect(config).catch((error) => notice(error.message));
+const config = configuredProject ?? readLocal(configKey);
+if (config) await work($('#account'), () => connect(config));

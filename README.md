@@ -10,7 +10,7 @@ From this folder, run `python3 -m http.server 3000 --directory dist`, then visit
 
 1. Create a Supabase project. In **SQL Editor**, run `supabase/schema.sql` once. The database policies give each signed-in user access to their own rows.
 2. In **Authentication → Users**, create an email/password user and confirm the email for that user. For a personal project, you can disable public signups in the Authentication settings after creating the account.
-3. Select **Connect Supabase** on the site. Paste the project URL and the publishable key (a legacy anon key also works). Sign in with the user you created. For a self-hosted copy, you can set these public values in `dist/config.js` to skip the connection form on every device. Keep private Supabase keys and all email credentials on the server.
+3. Select **Connect Supabase** on an unconfigured site. Paste the project URL and the publishable key (a legacy anon key also works). Sign in with the user you created. If you set both values in `dist/config.js`, the site uses that Supabase project on every device and shows **Sign in** directly. Keep private Supabase keys and all email credentials on the server.
 
 ## Set up email reminders
 
