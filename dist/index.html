@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7f2">
+<title>Billbook · Monthly bills</title>
+<meta name="description" content="Track monthly bills, payments and due dates.">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="header-inner"><a class="brand" href="./"><span class="logo" aria-hidden="true">▤</span> Billbook</a><div class="header-actions"><span id="mode" class="mode">Demo workspace</span><button id="theme" class="secondary theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false"><span aria-hidden="true">☾</span></button><button id="account" class="secondary">Connect Supabase</button></div></div></header>
+<main>
+<section class="intro">
+<div><p class="eyebrow">PERSONAL FINANCE</p><h1>Monthly bills</h1><p class="muted">Track what’s due and keep a record of what you’ve paid.</p></div>
+<button id="new" class="primary">+ Add bill</button>
+</section>
+<section class="people-panel" aria-labelledby="peopleHeading">
+  <div class="people-heading">
+    <h2 id="peopleHeading">People</h2>
+    <button id="newPerson" type="button" class="secondary">+ Add person</button>
+  </div>
+  <div id="peopleTabs" class="people-tabs" role="group" aria-label="Filter bills by person"></div>
+</section>
+<section class="summary" aria-label="Monthly totals">
+<article class="total hero"><span>Left to pay</span><strong id="unpaidTotal">—</strong><small id="unpaidCount"></small></article>
+<article class="total"><span>Paid this month</span><strong id="paidTotal">—</strong><small id="paidCount"></small></article>
+<article class="total"><span>Total bills</span><strong id="billCount">—</strong><small id="totalAmount"></small></article>
+</section>
+<section class="board" aria-labelledby="billsHeading">
+<div class="board-top"><div><h2 id="billsHeading">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
+<div class="toolbar"><div class="filters" aria-label="Filter bills"><button class="active" data-filter="all" aria-pressed="true">All bills</button><button data-filter="unpaid" aria-pressed="false">Unpaid</button><button data-filter="paid" aria-pressed="false">Paid</button></div><span id="resultCount" class="muted"></span></div>
+<div id="list"></div>
+</section>
+<footer>MONTH BY MONTH <span>·</span> BILLBOOK</footer>
+</main>
+<p id="message" role="status" hidden></p>
+<dialog id="editor" aria-labelledby="editorTitle">
+<form id="billForm">
+<div class="dialog-top"><h2 id="editorTitle">Add bill</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<p id="editingMonth" class="muted"></p>
+<label>Bill name<input name="name" required maxlength="100" placeholder="e.g. Home internet"></label>
+<div class="pair"><label>Amount (RM)<input name="amount" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" required></label><label>Due date<input name="due_date" type="date" required></label></div>
+<fieldset class="bill-people" aria-describedby="peopleHint">
+  <legend>People</legend>
+  <p id="peopleHint" class="muted">Select everyone this bill belongs to.</p>
+  <div id="billPeople" class="person-options"></div>
+</fieldset>
+<label>Months remaining, including this month<input name="months_remaining" type="number" inputmode="numeric" min="1" max="1200" placeholder="Leave blank for ongoing bills"></label>
+<label>Biller app or payment website<input name="payment_url" type="url" maxlength="2048" placeholder="https://…"></label>
+<label>Email reminder<select name="reminder_days"><option value="none">Off</option><option value="0">On the due date</option><option value="1">1 day before</option><option value="3" selected>3 days before</option><option value="7">7 days before</option></select></label>
+<label>Send reminder to<input name="reminder_email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="name@example.com" aria-describedby="reminderRecipientHint"></label>
+<p id="reminderRecipientHint" class="muted field-hint">Optional. Leave blank to use your account email.</p>
+<p class="muted note">Email reminders require the Supabase setup in the source files.</p>
+<p class="error" aria-live="polite"></p><div class="dialog-actions"><button type="button" class="close secondary">Cancel</button><button class="primary">Save bill</button></div>
+</form>
+</dialog>
+<dialog id="personDialog" aria-labelledby="personTitle">
+  <form id="personForm">
+    <div class="dialog-top">
+      <h2 id="personTitle">Add person</h2>
+      <button class="close" type="button" aria-label="Close">×</button>
+    </div>
+    <label>Name<input name="name" maxlength="60" required autofocus placeholder="e.g. Aisha"></label>
+    <p class="error" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button type="button" class="close secondary">Cancel</button>
+      <button class="primary">Add person</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="connection">
+<form id="connectForm">
+<div class="dialog-top"><h2>Connect Supabase</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<p class="muted">Enter your project details once per device to access your saved bills.</p>
+<label>Supabase project URL<input name="url" type="url" required placeholder="https://your-project.supabase.co"></label>
+<label>Publishable key<input name="key" required placeholder="sb_publishable_…"></label>
+<p class="error" aria-live="polite"></p><button class="primary">Connect</button>
+</form>
+</dialog>
+<dialog id="login">
+<form id="loginForm"><div class="dialog-top"><h2>Sign in to Billbook</h2><button type="button" class="close" aria-label="Close">×</button></div>
+<p class="muted">Use the email and password for the user you created in Supabase.</p>
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<p class="error" aria-live="polite"></p><button class="primary">Sign in</button> <button type="button" class="secondary" id="changeProject">Change project</button></form>
+</dialog>
+<dialog id="settings"><div class="dialog-top"><h2>Your account</h2><button type="button" class="close" aria-label="Close">×</button></div><p id="email" class="muted"></p><button id="signout" class="secondary">Sign out</button></dialog>
+</body>
+</html>
