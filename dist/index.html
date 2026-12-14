@@ -70,7 +70,8 @@
   <p id="peopleHint" class="muted">Select everyone this bill belongs to.</p>
   <div id="billPeople" class="person-options"></div>
 </fieldset>
-<label>Months remaining, including this month<input name="months_remaining" type="number" inputmode="numeric" min="1" max="1200" placeholder="Leave blank for ongoing bills"></label>
+<label>Months remaining, including this month<input name="months_remaining" type="number" inputmode="numeric" min="1" max="1200" placeholder="Leave blank for ongoing bills" aria-describedby="installmentHint"></label>
+<p id="installmentHint" class="muted field-hint">Mark the bill paid to add the next installment automatically.</p>
 <label>Biller app or payment website<input name="payment_url" type="url" maxlength="2048" placeholder="https://…"></label>
 <label>Email reminder<select name="reminder_days"><option value="none">Off</option><option value="0">On the due date</option><option value="1">1 day before</option><option value="3" selected>3 days before</option><option value="7">7 days before</option></select></label>
 <label>Send reminder to<input name="reminder_email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="name@example.com" aria-describedby="reminderRecipientHint"></label>

@@ -285,9 +285,18 @@ function safeLink(value) {
   return null;
 }
 async function togglePaid(bill) {
-  await save({ paid_at: bill.paid_at ? null : new Date().toISOString() }, bill.id);
+  let nextMonth;
+  if (bill.paid_at) {
+    await save({ paid_at: null }, bill.id);
+  } else {
+    nextMonth = await markPaid(bill);
+  }
   await refresh();
-  notice(bill.paid_at ? 'Bill marked unpaid.' : 'Payment recorded.');
+  if (nextMonth) {
+    notice('Payment recorded. Next installment is in ' + billingLabel(nextMonth.slice(0, 7)) + '.');
+  } else {
+    notice(bill.paid_at ? 'Bill marked unpaid.' : 'Payment recorded.');
+  }
 }
 function billRow(bill) {
   const row = element('article', 'bill');
@@ -317,7 +326,7 @@ function billRow(bill) {
   }
   actions.append(button('Edit', () => edit(bill)));
   actions.append(button(bill.paid_at ? 'Undo paid' : 'Mark paid', () => togglePaid(bill)));
-  if (bill.months_remaining == null || (bill.paid_at && bill.months_remaining > 1)) {
+  if (bill.months_remaining == null) {
     actions.append(button('Copy to next month', () => copyBill(bill)));
   }
   row.append(title, price, statusBox, actions);
@@ -369,8 +378,7 @@ async function save(fields, id) {
   if (!connected) {
     const next = id ? demoRows.map((bill) => bill.id === id ? { ...bill, ...fields } : bill)
       : [...demoRows, { id: crypto.randomUUID(), paid_at: null, ...fields }];
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    demoRows = next;
+    storeDemoBills(next);
     return;
   }
   if (!user) throw new Error('Sign in before saving a bill.');
@@ -387,11 +395,36 @@ async function save(fields, id) {
     throw result.error;
   }
 }
+function storeDemoBills(bills) {
+  localStorage.setItem(storageKey, JSON.stringify(bills));
+  demoRows = bills;
+}
+async function markPaid(bill) {
+  if (connected) {
+    if (!user) throw new Error('Sign in before recording a payment.');
+    const { data, error } = await db.rpc('mark_bill_paid', { p_bill_id: bill.id });
+    if (!error) return data;
+    if (error.code !== 'PGRST202') throw error;
+    if (bill.months_remaining > 1) {
+      throw new Error('Run supabase/upgrade-auto-installments.sql in your Supabase SQL Editor to enable automatic installments.');
+    }
+    await save({ paid_at: new Date().toISOString() }, bill.id);
+    return null;
+  }
+  const current = demoRows.find((item) => item.id === bill.id);
+  if (!current || current.paid_at) return null;
+  const paidAt = new Date().toISOString();
+  const bills = demoRows.map((item) => item.id === current.id ? { ...item, paid_at: paidAt } : item);
+  const next = current.months_remaining > 1 ? nextBill(current) : null;
+  if (next && !hasBillForMonth(bills, next)) {
+    bills.push({ ...next, id: crypto.randomUUID(), paid_at: null });
+  }
+  storeDemoBills(bills);
+  return next?.billing_month ?? null;
+}
 async function removeBill(id) {
   if (!connected && !configuredProject) {
-    const next = demoRows.filter((bill) => bill.id !== id);
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    demoRows = next;
+    storeDemoBills(demoRows.filter((bill) => bill.id !== id));
     return;
   }
   if (!user) throw new Error('Sign in before deleting a bill.');
@@ -418,20 +451,27 @@ function edit(bill) {
   renderPersonChoices(selected);
   editor.showModal();
 }
-async function copyBill(bill) {
+function nextBill(bill) {
   const [year, number] = bill.billing_month.split('-').map(Number);
   const next = new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7);
   // Shift the due date by one calendar month independently of its billing month.
   const [dueYear, dueMonth, dueDay] = bill.due_date.split('-').map(Number);
   const dueMonthNext = new Date(Date.UTC(dueYear, dueMonth, 1)).toISOString().slice(0, 7);
-  const fields = {
+  return {
     series_id: bill.series_id, billing_month: next + '-01', name: bill.name, amount: bill.amount,
     due_date: dayOf(dueMonthNext, dueDay), payment_url: bill.payment_url, reminder_days: bill.reminder_days,
     months_remaining: bill.months_remaining == null ? null : bill.months_remaining - 1,
     ...(bill.reminder_email ? { reminder_email: bill.reminder_email } : {}),
     ...(bill.person_ids?.length ? { person_ids: bill.person_ids } : {}),
   };
-  const duplicate = !connected && demoRows.some((row) => row.series_id === fields.series_id && row.billing_month === fields.billing_month);
+}
+function hasBillForMonth(bills, entry) {
+  return bills.some((bill) => bill.series_id === entry.series_id && bill.billing_month === entry.billing_month);
+}
+async function copyBill(bill) {
+  const fields = nextBill(bill);
+  const next = fields.billing_month.slice(0, 7);
+  const duplicate = !connected && hasBillForMonth(demoRows, fields);
   if (!duplicate) {
     try { await save(fields); }
     catch (error) { if (error.code !== '23505') throw error; }
