@@ -23,9 +23,46 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Prepare versioned site assets
+        env:
+          ASSET_VERSION: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          output = Path("pages-dist")
+          shutil.copytree("dist", output)
+          version = os.environ["ASSET_VERSION"][:12]
+          names = {
+              name: f"{Path(name).stem}.{version}{Path(name).suffix}"
+              for name in ("app.js", "config.js", "style.css", "theme.js")
+          }
+
+          for name, versioned_name in names.items():
+              asset = (output / name).read_bytes()
+              if not asset.strip():
+                  raise SystemExit(f"Required asset is empty: {name}")
+              if name == "app.js":
+                  reference = b"'./config.js'"
+                  if reference not in asset:
+                      raise SystemExit("The app is missing its configuration import")
+                  asset = asset.replace(reference, f"'./{names['config.js']}'".encode(), 1)
+              (output / versioned_name).write_bytes(asset)
+
+          index = output / "index.html"
+          html = index.read_text()
+          for name in ("app.js", "style.css", "theme.js"):
+              reference = f'"{name}"'
+              if reference not in html:
+                  raise SystemExit(f"The index is missing its {name} reference")
+              html = html.replace(reference, f'"{names[name]}"', 1)
+          index.write_text(html)
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: pages-dist
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
