@@ -202,7 +202,7 @@ dialog{border:1px solid var(--line);border-radius:18px;padding:22px;width:min(92
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 14px;
-  margin-top: 18px;
+  margin-bottom: 14px;
   padding: 16px 22px;
 }
 .payment-qr p {

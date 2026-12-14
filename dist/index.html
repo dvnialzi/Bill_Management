@@ -19,6 +19,14 @@
 <div><p class="eyebrow">PERSONAL FINANCE</p><h1>Monthly bills</h1><p class="muted">Track what’s due and keep a record of what you’ve paid.</p></div>
 <button id="new" class="primary">+ Add bill</button>
 </section>
+<section class="board payment-qr" aria-labelledby="paymentQrHeading">
+  <div><h2 id="paymentQrHeading">Payment QR</h2><p id="qrStatus" class="muted" role="status">Sign in to add your QR image.</p></div>
+  <div class="qr-actions">
+    <button id="showQr" class="primary" type="button" hidden>Show QR</button>
+    <button id="uploadQr" class="secondary" type="button" hidden>Add QR image</button>
+    <input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  </div>
+</section>
 <section class="people-panel" aria-labelledby="peopleHeading">
   <div class="people-heading">
     <h2 id="peopleHeading">People</h2>
@@ -42,14 +50,6 @@
 <div class="board-top"><div><h2 id="billsHeading" tabindex="-1">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
 <div class="toolbar"><div class="filters" aria-label="Filter bills"><button class="active" data-filter="all" aria-pressed="true">All bills</button><button data-filter="unpaid" aria-pressed="false">Unpaid</button><button data-filter="paid" aria-pressed="false">Paid</button></div><span id="resultCount" class="muted"></span></div>
 <div id="list"></div>
-</section>
-<section class="board payment-qr" aria-labelledby="paymentQrHeading">
-  <div><h2 id="paymentQrHeading">Payment QR</h2><p id="qrStatus" class="muted" role="status">Sign in to add your QR image.</p></div>
-  <div class="qr-actions">
-    <button id="showQr" class="primary" type="button" hidden>Show QR</button>
-    <button id="uploadQr" class="secondary" type="button" hidden>Add QR image</button>
-    <input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-  </div>
 </section>
 <footer>MONTH BY MONTH <span>·</span> STORAGE</footer>
 </main>
