@@ -49,6 +49,10 @@
 <section class="board" aria-labelledby="billsHeading">
 <div class="board-top"><div><h2 id="billsHeading" tabindex="-1">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
 <div class="toolbar"><div class="filters" aria-label="Filter bills"><button class="active" data-filter="all" aria-pressed="true">All bills</button><button data-filter="unpaid" aria-pressed="false">Unpaid</button><button data-filter="paid" aria-pressed="false">Paid</button></div><span id="resultCount" class="muted"></span></div>
+<div id="billSelection" class="bill-selection" hidden>
+  <p class="selection-summary" role="status"><span>Selected total</span> <strong id="selectedTotal"></strong> <span id="selectedCount" class="muted"></span></p>
+  <button id="clearSelection" class="secondary" type="button" hidden>Clear selection</button>
+</div>
 <div id="list"></div>
 </section>
 <footer>MONTH BY MONTH <span>·</span> STORAGE</footer>

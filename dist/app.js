@@ -31,6 +31,7 @@ let editing;
 let filter = 'all';
 let personFilter = 'all';
 let rows = [];
+const selectedBillIds = new Set();
 let upcoming = [];
 let upcomingStart;
 let upcomingEnd;
@@ -188,20 +189,35 @@ function renderUpcoming() {
   });
   list.replaceChildren(...items);
 }
+function billTotal(bills) {
+  const cents = bills.reduce((sum, bill) => sum + Math.round(Number(bill.amount) * 100), 0);
+  return currency.format(cents / 100);
+}
+function updateSelectionTotal() {
+  const selected = rows.filter((bill) => selectedBillIds.has(bill.id));
+  $('#selectedTotal').textContent = billTotal(selected);
+  $('#selectedCount').textContent = selected.length + ' selected';
+  $('#clearSelection').hidden = selected.length === 0;
+}
 function render() {
   renderUpcoming();
   const folderRows = rows.filter(matchesPerson);
   const paid = folderRows.filter((bill) => bill.paid_at);
   const unpaid = folderRows.filter((bill) => !bill.paid_at);
-  const total = (bills) => currency.format(bills.reduce((sum, bill) => sum + Math.round(Number(bill.amount) * 100), 0) / 100);
-  $('#unpaidTotal').textContent = total(unpaid);
-  $('#paidTotal').textContent = total(paid);
-  $('#totalAmount').textContent = total(folderRows) + ' this month';
+  $('#unpaidTotal').textContent = billTotal(unpaid);
+  $('#paidTotal').textContent = billTotal(paid);
+  $('#totalAmount').textContent = billTotal(folderRows) + ' this month';
   $('#unpaidCount').textContent = unpaid.length + (unpaid.length === 1 ? ' unpaid bill' : ' unpaid bills');
   $('#paidCount').textContent = paid.length + (paid.length === 1 ? ' payment recorded' : ' payments recorded');
   $('#billCount').textContent = folderRows.length;
   $('#monthLabel').textContent = billingLabel(month.value);
   const visible = filter === 'paid' ? paid : filter === 'unpaid' ? unpaid : folderRows;
+  const visibleIds = new Set(visible.map((bill) => bill.id));
+  for (const id of selectedBillIds) {
+    if (!visibleIds.has(id)) selectedBillIds.delete(id);
+  }
+  $('#billSelection').hidden = visible.length === 0;
+  updateSelectionTotal();
   $('#resultCount').textContent = visible.length + (visible.length === 1 ? ' bill' : ' bills');
   const list = $('#list');
   list.replaceChildren();
@@ -301,6 +317,17 @@ async function togglePaid(bill) {
 function billRow(bill) {
   const row = element('article', 'bill');
   const title = element('div', 'bill-name');
+  const selection = element('label', 'bill-select');
+  const checkbox = element('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = selectedBillIds.has(bill.id);
+  checkbox.setAttribute('aria-label', 'Select ' + bill.name + ', ' + currency.format(bill.amount));
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked) selectedBillIds.add(bill.id);
+    else selectedBillIds.delete(bill.id);
+    updateSelectionTotal();
+  });
+  selection.append(checkbox);
   const icon = element('span', 'badge-icon', [...bill.name][0]?.toUpperCase());
   icon.setAttribute('aria-hidden', 'true');
   const name = element('div');
@@ -308,7 +335,7 @@ function billRow(bill) {
   name.append(element('strong', '', bill.name), element('span', 'detail', remaining));
   const assignedNames = people.filter((person) => bill.person_ids?.includes(person.id)).map((person) => person.name);
   if (assignedNames.length) name.append(element('span', 'detail assigned-people', assignedNames.join(', ')));
-  title.append(icon, name);
+  title.append(selection, icon, name);
   const price = element('div', 'bill-amount');
   price.append(element('strong', '', currency.format(bill.amount)), element('span', 'detail', 'Due ' + dateFormat.format(new Date(bill.due_date))));
   const days = daysUntil(bill.due_date);
@@ -673,6 +700,13 @@ month.addEventListener('change', () => {
   if (!month.value) month.value = today().slice(0, 7);
   refresh().catch((error) => notice(error.message));
 });
+$('#clearSelection').onclick = () => {
+  selectedBillIds.clear();
+  const checked = document.querySelectorAll('#list .bill-select input:checked');
+  checked.forEach((checkbox) => { checkbox.checked = false; });
+  updateSelectionTotal();
+  checked[0]?.focus();
+};
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && upcomingStart !== today()) {
     refresh().catch((error) => notice(error.message));

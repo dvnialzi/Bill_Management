@@ -178,6 +178,45 @@ dialog{border:1px solid var(--line);border-radius:18px;padding:22px;width:min(92
 .upcoming-board {
   margin-bottom: 18px;
 }
+.bill-selection:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--filter);
+  min-height: 63px;
+  padding: 10px 22px;
+}
+.selection-summary {
+  display: flex;
+  flex: 1 1 8rem;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: .875rem;
+}
+.selection-summary strong {
+  font-size: 1rem;
+}
+.bill-select {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 44px;
+  cursor: pointer;
+}
+.bill-select input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
 .upcoming-board .board-top {
   padding-bottom: 12px;
 }
@@ -226,7 +265,7 @@ dialog{border:1px solid var(--line);border-radius:18px;padding:22px;width:min(92
   text-decoration: none;
 }
 @media (max-width: 520px) {
-  .upcoming-bill, .upcoming-board .empty, .payment-qr {
+  .upcoming-bill, .upcoming-board .empty, .payment-qr, .bill-selection:not([hidden]) {
     padding-inline: 12px;
   }
   .upcoming-bill {

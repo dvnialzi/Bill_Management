@@ -31,6 +31,7 @@ If your setup predates custom email recipients and people folders, run `supabase
 ## Track monthly bills
 
 - Use **Billing month** to view historical records and enter bills for any month. The due date can be in a different month from the month being billed.
+- Check bills in **Your bills** to see their combined **Selected total**. **Clear selection** resets the calculation.
 - **Due in the next 5 days** shows unpaid bills due from today through five days from now in Kuala Lumpur time. It checks every billing month and follows the selected people folder.
 - Use **Add person** to create a folder. Assign one or more people in **Add bill** or **Edit**, then select a folder to see its bills and monthly totals. **Unassigned** shows bills without people. A shared bill uses one record and one payment status, and counts once in **All people**. The folders organize bills inside your account.
 - Use **Mark paid** to save a payment. **Undo paid** restores unpaid status.
