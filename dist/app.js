@@ -5,6 +5,8 @@ const currency = new Intl.NumberFormat('en-MY', { style: 'currency', currency: '
 const dateFormat = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const monthFormat = new Intl.DateTimeFormat('en-MY', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const dayInMilliseconds = 86400000;
+const upcomingDays = 5;
 const month = $('#month');
 month.value = today().slice(0, 7);
 const storageKey = 'billbook-demo-v1';
@@ -20,16 +22,27 @@ const confirmDelete = $('#confirmDelete');
 const cancelDelete = $('#cancelDelete');
 const personDialog = $('#personDialog');
 const personForm = $('#personForm');
+const qrDialog = $('#qrDialog');
+const qrFile = $('#qrFile');
+const uploadQr = $('#uploadQr');
+const qrTypes = new Map([['image/png', 'png'], ['image/jpeg', 'jpg'], ['image/webp', 'webp']]);
+const qrBucket = 'billbook-payment-qr';
 let editing;
 let filter = 'all';
 let personFilter = 'all';
 let rows = [];
+let upcoming = [];
+let upcomingStart;
+let upcomingEnd;
+let upcomingError;
 let people = [];
 let db;
 let user;
 let connected = false;
 let refreshId = 0;
 let noticeTimer;
+let qrAccount = {};
+let qrUrl;
 
 function readLocal(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -93,15 +106,91 @@ function updateAccount() {
   $('#new').disabled = cloudMode && !user;
   $('#newPerson').disabled = cloudMode && !user;
   $('#email').textContent = user?.email ?? '';
+  syncPaymentQr();
+}
+function setQrImage(image) {
+  if (qrUrl) URL.revokeObjectURL(qrUrl);
+  qrUrl = image ? URL.createObjectURL(image) : null;
+  const preview = $('#paymentQr');
+  const download = $('#downloadQr');
+  if (qrUrl) {
+    preview.src = qrUrl;
+    download.href = qrUrl;
+    download.download = 'payment-qr.' + (qrTypes.get(image.type) ?? 'png');
+  } else {
+    preview.removeAttribute('src');
+    download.removeAttribute('href');
+  }
+  $('#showQr').hidden = !qrUrl;
+  uploadQr.textContent = qrUrl ? 'Replace QR image' : 'Add QR image';
+}
+function qrStorageMessage(error, fallback) {
+  if (/bucket not found|resource was not found/i.test(error.message)) {
+    return 'Run supabase/upgrade-payment-qr.sql in your Supabase SQL Editor to enable QR images.';
+  }
+  return fallback;
+}
+async function syncPaymentQr() {
+  const owner = user?.id;
+  if (qrAccount.owner === owner && qrAccount.client === db) return;
+  const account = qrAccount = { owner, client: db };
+  const status = $('#qrStatus');
+  qrDialog.close();
+  setQrImage(null);
+  uploadQr.hidden = !owner;
+  uploadQr.disabled = Boolean(owner);
+  status.textContent = owner ? 'Loading your QR image…' : 'Sign in to add your QR image.';
+  if (!owner) return;
+  try {
+    const { data, error } = await db.storage.from(qrBucket).download(owner + '/payment-qr');
+    if (qrAccount !== account) return;
+    if (data) setQrImage(data);
+    status.textContent = data ? 'Ready to show or save.' : !error || /object not found/i.test(error.message)
+      ? 'Add a PNG, JPG, or WebP image up to 5 MB.'
+      : qrStorageMessage(error, 'Could not load your QR image. Refresh to try again.');
+  } catch {
+    if (qrAccount === account) status.textContent = 'Could not load your QR image. Refresh to try again.';
+  } finally {
+    if (qrAccount === account) uploadQr.disabled = false;
+  }
 }
 function billingLabel(value) {
   return monthFormat.format(new Date(value + '-01'));
 }
-function render() {
-  const folderRows = personFilter === 'all' ? rows : rows.filter((bill) => {
-    const assignments = bill.person_ids ?? [];
-    return personFilter === 'unassigned' ? assignments.length === 0 : assignments.includes(personFilter);
+function matchesPerson(bill) {
+  const assignments = bill.person_ids ?? [];
+  return personFilter === 'all' || (personFilter === 'unassigned' ? assignments.length === 0 : assignments.includes(personFilter));
+}
+function daysUntil(date, from = today()) {
+  return (Date.parse(date) - Date.parse(from)) / dayInMilliseconds;
+}
+function renderUpcoming() {
+  const list = $('#upcomingList');
+  const count = $('#upcomingCount');
+  const visible = upcoming.filter(matchesPerson);
+  $('#upcomingRange').textContent = dateFormat.formatRange(new Date(upcomingStart), new Date(upcomingEnd)) + ' · All billing months';
+  count.hidden = !visible.length;
+  count.textContent = visible.length + (visible.length === 1 ? ' bill' : ' bills');
+  if (!visible.length) {
+    const signInRequired = (connected || configuredProject) && !user;
+    const status = signInRequired ? 'Sign in to see upcoming bills.' : upcomingError ? 'Could not load upcoming bills. Refresh to try again.' : 'No unpaid bills due in this period.';
+    list.replaceChildren(element('p', 'empty', status));
+    return;
+  }
+  const items = visible.map((bill) => {
+    const row = element('article', 'upcoming-bill');
+    const info = element('div');
+    const days = daysUntil(bill.due_date, upcomingStart);
+    const due = days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Due in ${days} days`;
+    info.append(element('strong', '', bill.name), element('span', 'detail', due + ' · ' + dateFormat.format(new Date(bill.due_date))));
+    row.append(info, element('strong', '', currency.format(bill.amount)), button('Mark paid', () => togglePaid(bill), 'secondary'));
+    return row;
   });
+  list.replaceChildren(...items);
+}
+function render() {
+  renderUpcoming();
+  const folderRows = rows.filter(matchesPerson);
   const paid = folderRows.filter((bill) => bill.paid_at);
   const unpaid = folderRows.filter((bill) => !bill.paid_at);
   const total = (bills) => currency.format(bills.reduce((sum, bill) => sum + Math.round(Number(bill.amount) * 100), 0) / 100);
@@ -195,6 +284,11 @@ function safeLink(value) {
   } catch { return null; }
   return null;
 }
+async function togglePaid(bill) {
+  await save({ paid_at: bill.paid_at ? null : new Date().toISOString() }, bill.id);
+  await refresh();
+  notice(bill.paid_at ? 'Bill marked unpaid.' : 'Payment recorded.');
+}
 function billRow(bill) {
   const row = element('article', 'bill');
   const title = element('div', 'bill-name');
@@ -208,7 +302,7 @@ function billRow(bill) {
   title.append(icon, name);
   const price = element('div', 'bill-amount');
   price.append(element('strong', '', currency.format(bill.amount)), element('span', 'detail', 'Due ' + dateFormat.format(new Date(bill.due_date))));
-  const days = (Date.parse(bill.due_date) - Date.parse(today())) / 86400000;
+  const days = daysUntil(bill.due_date);
   const [status, style] = bill.paid_at ? ['Paid', 'paid'] : days < 0 ? ['Overdue', 'overdue'] : days === 0 ? ['Due today', 'soon'] : days <= 7 ? ['Due soon', 'soon'] : ['Upcoming', ''];
   const statusBox = element('div', 'bill-status');
   statusBox.append(element('span', 'status ' + style, status));
@@ -222,48 +316,54 @@ function billRow(bill) {
     actions.append(link);
   }
   actions.append(button('Edit', () => edit(bill)));
-  actions.append(button(bill.paid_at ? 'Undo paid' : 'Mark paid', async () => {
-    await save({ paid_at: bill.paid_at ? null : new Date().toISOString() }, bill.id);
-    await refresh();
-    notice(bill.paid_at ? 'Bill marked unpaid.' : 'Payment recorded.');
-  }));
+  actions.append(button(bill.paid_at ? 'Undo paid' : 'Mark paid', () => togglePaid(bill)));
   if (bill.months_remaining == null || (bill.paid_at && bill.months_remaining > 1)) {
     actions.append(button('Copy to next month', () => copyBill(bill)));
   }
   row.append(title, price, statusBox, actions);
   return row;
 }
+function byDueDate(a, b) {
+  return a.due_date.localeCompare(b.due_date) || a.name.localeCompare(b.name);
+}
 async function refresh() {
   const id = ++refreshId;
   const selected = month.value + '-01';
+  const from = today();
+  const through = new Date(Date.parse(from) + upcomingDays * dayInMilliseconds).toISOString().slice(0, 10);
   let bills = [];
+  let comingDue = [];
   let folders = [];
-  let foldersError;
+  let requestError;
+  let dueError;
   if (!connected && !configuredProject) {
     bills = demoRows.filter((bill) => bill.billing_month === selected);
+    comingDue = demoRows.filter((bill) => !bill.paid_at && bill.due_date >= from && bill.due_date <= through);
     folders = demoPeople;
   } else if (user) {
-    const [{ data, error }, folderResult] = await Promise.all([
+    const [monthResult, folderResult, dueResult] = await Promise.all([
       db.from('bill_entries').select('*').eq('billing_month', selected).order('due_date'),
       db.from('bill_people').select('id,name'),
+      db.from('bill_entries').select('*')
+        .is('paid_at', null).gte('due_date', from).lte('due_date', through).order('due_date'),
     ]);
-    if (id !== refreshId) return;
-    if (error) {
-      rows = [];
-      render();
-      throw error;
-    }
-    bills = data;
+    bills = monthResult.data ?? [];
+    comingDue = dueResult.data ?? [];
+    dueError = dueResult.error;
     folders = folderResult.data ?? [];
-    if (folderResult.error && !missingPeopleTable(folderResult.error)) foldersError = folderResult.error;
+    requestError = monthResult.error || (missingPeopleTable(folderResult.error) ? null : folderResult.error);
   }
   if (id !== refreshId) return;
-  rows = bills.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.name.localeCompare(b.name));
+  rows = bills.sort(byDueDate);
+  upcoming = comingDue.sort(byDueDate);
+  upcomingStart = from;
+  upcomingEnd = through;
+  upcomingError = dueError;
   people = [...folders].sort((a, b) => a.name.localeCompare(b.name));
   updateAccount();
   renderFolders();
   render();
-  if (foldersError) throw foldersError;
+  if (requestError) throw requestError;
 }
 async function save(fields, id) {
   if (!connected) {
@@ -491,6 +591,27 @@ $('#changeProject').onclick = () => {
   connection.showModal();
 };
 $('#changeProject').hidden = Boolean(configuredProject);
+$('#showQr').onclick = () => qrDialog.showModal();
+uploadQr.onclick = () => qrFile.click();
+qrFile.addEventListener('change', () => {
+  const file = qrFile.files[0];
+  qrFile.value = '';
+  const account = qrAccount;
+  if (!file || !account.owner) return;
+  work(uploadQr, async () => {
+    if (!qrTypes.has(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error('Choose a PNG, JPG, or WebP image up to 5 MB.');
+    }
+    const { error } = await account.client.storage.from(qrBucket).upload(account.owner + '/payment-qr', file, {
+      cacheControl: '0', contentType: file.type, upsert: true,
+    });
+    if (account !== qrAccount) return;
+    if (error) throw new Error(qrStorageMessage(error, error.message));
+    setQrImage(file);
+    $('#qrStatus').textContent = 'Ready to show or save.';
+    notice('Payment QR saved.');
+  });
+});
 $('#account').onclick = (event) => work(event.currentTarget, async () => {
   if (configuredProject && !connected) await connect(configuredProject);
   (user ? settings : connected ? login : connection).showModal();
@@ -511,6 +632,11 @@ document.querySelectorAll('[data-filter]').forEach((control) => {
 month.addEventListener('change', () => {
   if (!month.value) month.value = today().slice(0, 7);
   refresh().catch((error) => notice(error.message));
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && upcomingStart !== today()) {
+    refresh().catch((error) => notice(error.message));
+  }
 });
 updateAccount();
 await refresh();

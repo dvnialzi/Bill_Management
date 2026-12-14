@@ -24,17 +24,21 @@ From this folder, run `python3 -m http.server 3000 --directory dist`, then visit
 
 Run `supabase/upgrade-delete-bills.sql` in the Supabase SQL Editor to let users delete their own bills. Running the upgrade preserves all bills.
 
+Run `supabase/upgrade-payment-qr.sql` to enable private QR image uploads. The upcoming bills section uses your existing bill data.
+
 If your setup predates custom email recipients and people folders, also run `supabase/upgrade-reminder-email.sql` and `supabase/upgrade-people-folders.sql`. Redeploy `bill-reminders` using step 3 above to enable custom recipients or update the name in the email body. Your existing schedule and secrets carry over. New projects get all features from `supabase/schema.sql`.
 
 ## Track monthly bills
 
 - Use **Billing month** to view historical records and enter bills for any month. The due date can be in a different month from the month being billed.
+- **Due in the next 5 days** shows unpaid bills due from today through five days from now in Kuala Lumpur time. It checks every billing month and follows the selected people folder.
 - Use **Add person** to create a folder. Assign one or more people in **Add bill** or **Edit**, then select a folder to see its bills and monthly totals. **Unassigned** shows bills without people. A shared bill uses one record and one payment status, and counts once in **All people**. The folders organize bills inside your account.
 - Use **Mark paid** to save a payment. **Undo paid** restores unpaid status.
 - To remove a bill for one month, select **Edit → Delete bill** and confirm. The bill is removed from every assigned folder for that month.
 - **Months remaining** includes the selected month. Leave it blank for an ongoing bill. Use **Copy to next month** to create the next entry. Once an installment is marked paid, copying it reduces the remaining count by one. Adjust the copied amount and due date when the new bill arrives.
 - Paste an official HTTPS biller or payment link. **Open biller** opens it on your phone. If your biller and phone support app links, the link may open the installed app. Other links open the biller in your browser.
 - Enter one address in **Send reminder to** for that bill, or leave it blank to use your account email. **Copy to next month** also copies the saved recipient.
+- In **Payment QR**, use **Add QR image** to upload one PNG, JPG, or WebP image (up to 5 MB). **Show QR** displays it, and **Save image** downloads it to your device. The image is stored privately in your Supabase account and is available when you sign in on another device.
 - Use the moon button in the header to switch between light and dark mode. Storage follows your system theme until you choose a mode, then remembers your choice in that browser.
 - Totals use MYR and reminder dates use Asia/Kuala_Lumpur.
 
@@ -45,5 +49,6 @@ If your setup predates custom email recipients and people folders, also run `sup
 - `supabase/upgrade-reminder-email.sql` — recipient field upgrade for existing projects
 - `supabase/upgrade-people-folders.sql` — people folder upgrade for existing projects
 - `supabase/upgrade-delete-bills.sql` — bill deletion upgrade for existing projects
+- `supabase/upgrade-payment-qr.sql` — private QR image storage upgrade for existing projects
 - `supabase/functions/bill-reminders/index.ts` — reminder sender
 - `supabase/schedule.sql` and `supabase/config.toml` — schedule and function configuration

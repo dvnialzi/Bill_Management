@@ -123,4 +123,21 @@ $$;
 revoke all on function public.pending_bill_reminders() from public, anon, authenticated;
 grant execute on function public.pending_bill_reminders() to service_role;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('billbook-payment-qr', 'billbook-payment-qr', false, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update set
+  public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "Read own payment QR" on storage.objects for select to authenticated
+  using (bucket_id = 'billbook-payment-qr' and name = (select auth.uid())::text || '/payment-qr');
+
+create policy "Upload own payment QR" on storage.objects for insert to authenticated
+  with check (bucket_id = 'billbook-payment-qr' and name = (select auth.uid())::text || '/payment-qr');
+
+create policy "Replace own payment QR" on storage.objects for update to authenticated
+  using (bucket_id = 'billbook-payment-qr' and name = (select auth.uid())::text || '/payment-qr')
+  with check (bucket_id = 'billbook-payment-qr' and name = (select auth.uid())::text || '/payment-qr');
+
 commit;

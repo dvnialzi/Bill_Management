@@ -31,14 +31,34 @@
 <article class="total"><span>Paid this month</span><strong id="paidTotal">—</strong><small id="paidCount"></small></article>
 <article class="total"><span>Total bills</span><strong id="billCount">—</strong><small id="totalAmount"></small></article>
 </section>
+<section class="board upcoming-board" aria-labelledby="upcomingHeading">
+  <div class="board-top">
+    <div><h2 id="upcomingHeading">Due in the next 5 days</h2><p id="upcomingRange" class="muted"></p></div>
+    <span id="upcomingCount" class="status soon" hidden></span>
+  </div>
+  <div id="upcomingList"></div>
+</section>
 <section class="board" aria-labelledby="billsHeading">
 <div class="board-top"><div><h2 id="billsHeading" tabindex="-1">Your bills</h2><p id="monthLabel" class="muted"></p></div><label class="month-label">Billing month <input id="month" type="month"></label></div>
 <div class="toolbar"><div class="filters" aria-label="Filter bills"><button class="active" data-filter="all" aria-pressed="true">All bills</button><button data-filter="unpaid" aria-pressed="false">Unpaid</button><button data-filter="paid" aria-pressed="false">Paid</button></div><span id="resultCount" class="muted"></span></div>
 <div id="list"></div>
 </section>
+<section class="board payment-qr" aria-labelledby="paymentQrHeading">
+  <div><h2 id="paymentQrHeading">Payment QR</h2><p id="qrStatus" class="muted" role="status">Sign in to add your QR image.</p></div>
+  <div class="qr-actions">
+    <button id="showQr" class="primary" type="button" hidden>Show QR</button>
+    <button id="uploadQr" class="secondary" type="button" hidden>Add QR image</button>
+    <input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  </div>
+</section>
 <footer>MONTH BY MONTH <span>·</span> STORAGE</footer>
 </main>
 <p id="message" role="status" hidden></p>
+<dialog id="qrDialog" aria-labelledby="qrTitle">
+  <div class="dialog-top"><h2 id="qrTitle">Payment QR</h2><button class="close" type="button" aria-label="Close">×</button></div>
+  <img id="paymentQr" alt="Saved payment QR code">
+  <div class="dialog-actions"><a id="downloadQr" class="secondary" download="payment-qr">Save image</a></div>
+</dialog>
 <dialog id="editor" aria-labelledby="editorTitle">
 <form id="billForm">
 <div class="dialog-top"><h2 id="editorTitle">Add bill</h2><button class="close" type="button" aria-label="Close">×</button></div>
